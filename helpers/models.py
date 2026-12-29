@@ -58,6 +58,50 @@ class ProfileChange(models.Model):
         on_delete=models.CASCADE,
         related_name='profile_changes',
     )
+
+
+class HelpRequest(models.Model):
+    STATUS_OPEN = 'open'
+    STATUS_IN_PROGRESS = 'in_progress'
+    STATUS_RESOLVED = 'resolved'
+
+    CATEGORY_CHOICES = [
+        ('address_update', 'Address update'),
+        ('profile_photo', 'Profile photo'),
+        ('account_login', 'Account / login'),
+        ('job_request', 'Job / request'),
+        ('payment', 'Payment'),
+        ('verification', 'Verification'),
+        ('other', 'Other'),
+    ]
+    STATUS_CHOICES = [
+        (STATUS_OPEN, 'Open'),
+        (STATUS_IN_PROGRESS, 'In progress'),
+        (STATUS_RESOLVED, 'Resolved'),
+    ]
+
+    helper = models.ForeignKey(
+        Helper,
+        on_delete=models.CASCADE,
+        related_name='help_requests',
+    )
+    category = models.CharField(max_length=30, choices=CATEGORY_CHOICES)
+    subject = models.CharField(max_length=200)
+    problem = models.TextField()
+    status = models.CharField(
+        max_length=20,
+        choices=STATUS_CHOICES,
+        default=STATUS_OPEN,
+    )
+    admin_response = models.TextField(blank=True, default='')
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ('-created_at',)
+
+    def __str__(self):
+        return f'{self.helper.name}: {self.subject}'
     field_name = models.CharField(max_length=100)
     old_value = models.TextField(blank=True)
     new_value = models.TextField(blank=True)

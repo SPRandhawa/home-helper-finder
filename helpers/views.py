@@ -10,7 +10,7 @@ from django.contrib.auth.models import User
 from django.shortcuts import get_object_or_404
 
 from .forms import HelperProfileForm
-from .models import Helper, ProfileChange
+from .models import Helper, ProfileChange, HelpRequest
 from customers.models import Customer
 from requests_app.forms import HelperToCustomerRequestForm
 from requests_app.models import ServiceRequest
@@ -312,6 +312,40 @@ def helper_recent_activity(request):
 	return render(request, 'helpers/recent_activity.html', {
 		'helper': helper,
 		'activities': activities,
+	})
+
+
+@login_required(login_url='/accounts/start/helper/')
+def helper_help_center(request):
+	helper = Helper.objects.filter(
+		username=request.user.get_username(),
+		verification_status=Helper.VERIFICATION_STATUS_VERIFIED,
+	).first()
+	if helper is None:
+		return render(request, 'waiting.html')
+
+	if request.method == 'POST':
+		category = request.POST.get('category', '').strip()
+		subject = request.POST.get('subject', '').strip()
+		problem = request.POST.get('problem', '').strip()
+		valid_categories = {value for value, _ in HelpRequest.CATEGORY_CHOICES}
+		if category not in valid_categories or not subject or not problem:
+			messages.error(request, 'Please choose a category and enter a subject and problem.')
+		else:
+			HelpRequest.objects.create(
+				helper=helper,
+				category=category,
+				subject=subject,
+				problem=problem,
+			)
+			messages.success(request, 'Your help request was sent to the admin team.')
+			return redirect('helpers:help_center')
+
+	help_requests = HelpRequest.objects.filter(helper=helper).order_by('-created_at')
+	return render(request, 'helpers/help_center.html', {
+		'helper': helper,
+		'categories': HelpRequest.CATEGORY_CHOICES,
+		'help_requests': help_requests,
 	})
 
 

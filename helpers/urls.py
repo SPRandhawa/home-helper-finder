@@ -13,6 +13,7 @@ urlpatterns = [
     path('schedule/', views.helper_schedule, name='schedule'),
     path('notifications/', views.helper_notifications, name='notifications'),
     path('recent-activity/', views.helper_recent_activity, name='recent_activity'),
+    path('help-center/', views.helper_help_center, name='help_center'),
     path(
         'send-request/<str:customer_username>/',
         views.send_request_to_customer,

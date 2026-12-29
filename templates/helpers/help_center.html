@@ -1,0 +1,75 @@
+{% extends 'helpers/dashboard.html' %}
+
+{% block title %}Help Center | Home Helper Finder{% endblock %}
+
+{% block dashboard_content %}
+<section class="mx-auto max-w-6xl">
+    <div class="mb-7">
+        <p class="text-sm font-bold uppercase tracking-wider text-green">Helper support</p>
+        <h1 class="mt-2 text-3xl font-bold text-navy">Help Center</h1>
+        <p class="mt-2 text-slate-600">Send a problem or request to the admin team. Address update requests should be submitted here.</p>
+    </div>
+
+    {% for message in messages %}
+    <p class="mb-5 rounded-lg bg-green-50 p-4 text-green-800">{{ message }}</p>
+    {% endfor %}
+
+    <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <div class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+            <h2 class="text-xl font-bold text-navy">Send a help request</h2>
+            <form method="post" class="mt-5 space-y-5">
+                {% csrf_token %}
+                <div>
+                    <label for="category" class="mb-2 block text-sm font-semibold text-slate-700">Problem category</label>
+                    <select id="category" name="category" required class="w-full rounded-lg border border-slate-300 px-3 py-3 text-slate-900">
+                        <option value="">Select category</option>
+                        {% for value, label in categories %}
+                        <option value="{{ value }}">{{ label }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div>
+                    <label for="subject" class="mb-2 block text-sm font-semibold text-slate-700">Subject</label>
+                    <input id="subject" name="subject" maxlength="200" required class="w-full rounded-lg border border-slate-300 px-3 py-3 text-slate-900" placeholder="Short summary of your problem">
+                </div>
+                <div>
+                    <label for="problem" class="mb-2 block text-sm font-semibold text-slate-700">Describe your problem</label>
+                    <textarea id="problem" name="problem" rows="6" required class="w-full rounded-lg border border-slate-300 px-3 py-3 text-slate-900" placeholder="Explain what happened and what you need"></textarea>
+                </div>
+                <button type="submit" class="rounded-lg bg-green px-5 py-3 font-semibold text-white hover:bg-green-dark">Send to admin</button>
+            </form>
+        </div>
+
+        <div class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+            <h2 class="text-xl font-bold text-navy">My help requests</h2>
+            <div class="mt-5 space-y-4">
+                {% for request in help_requests %}
+                <article class="rounded-xl border border-slate-200 p-4">
+                    <div class="flex flex-wrap items-start justify-between gap-3">
+                        <div>
+                            <h3 class="font-bold text-navy">{{ request.subject }}</h3>
+                            <p class="mt-1 text-sm text-slate-500">{{ request.get_category_display }} · {{ request.created_at|date:"M j, Y · g:i A" }}</p>
+                        </div>
+                        <span class="rounded-full px-3 py-1 text-xs font-semibold {% if request.status == 'resolved' %}bg-green-100 text-green-800{% elif request.status == 'in_progress' %}bg-blue-100 text-blue-800{% else %}bg-amber-100 text-amber-800{% endif %}">
+                            {{ request.get_status_display }}
+                        </span>
+                    </div>
+                    <p class="mt-3 whitespace-pre-line text-sm text-slate-700">{{ request.problem }}</p>
+                    {% if request.admin_response %}
+                    <div class="mt-4 rounded-lg bg-green-50 p-3">
+                        <p class="text-xs font-bold uppercase tracking-wide text-green-800">Admin response</p>
+                        <p class="mt-1 whitespace-pre-line text-sm text-slate-700">{{ request.admin_response }}</p>
+                    </div>
+                    {% endif %}
+                </article>
+                {% empty %}
+                <div class="rounded-xl border border-dashed border-slate-300 p-7 text-center">
+                    <p class="font-semibold text-navy">No help requests yet.</p>
+                    <p class="mt-1 text-sm text-slate-600">Submitted problems will appear here.</p>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</section>
+{% endblock %}

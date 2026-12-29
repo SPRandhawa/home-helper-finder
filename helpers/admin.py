@@ -2,7 +2,7 @@ from django.contrib import admin
 from django.utils import timezone
 from django.utils.html import format_html
 
-from helpers.models import Helper
+from helpers.models import Helper, HelpRequest
 
 
 @admin.register(Helper)
@@ -111,3 +111,35 @@ class HelperAdmin(admin.ModelAdmin):
             verified_by=getattr(request.user, 'username', 'admin'),
             verified_at=timezone.now(),
         )
+
+
+@admin.register(HelpRequest)
+class HelpRequestAdmin(admin.ModelAdmin):
+    list_display = (
+        'subject',
+        'helper',
+        'category',
+        'status',
+        'created_at',
+        'updated_at',
+    )
+    list_filter = ('status', 'category', 'created_at')
+    search_fields = (
+        'subject',
+        'problem',
+        'admin_response',
+        'helper__name',
+        'helper__username',
+        'helper__phone',
+    )
+    readonly_fields = ('helper', 'category', 'subject', 'problem', 'created_at', 'updated_at')
+    fields = (
+        'helper',
+        'category',
+        'subject',
+        'problem',
+        'status',
+        'admin_response',
+        'created_at',
+        'updated_at',
+    )
