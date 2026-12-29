@@ -10,7 +10,7 @@ from django.contrib.auth.models import User
 from django.shortcuts import get_object_or_404
 
 from .forms import HelperProfileForm
-from .models import Helper
+from .models import Helper, ProfileChange
 from customers.models import Customer
 from requests_app.forms import HelperToCustomerRequestForm
 from requests_app.models import ServiceRequest
@@ -199,6 +199,44 @@ def helper_recent_activity(request):
 		return render(request, 'waiting.html')
 
 	activities = []
+	profile_changes = ProfileChange.objects.filter(helper=helper).order_by('-changed_at')
+	field_labels = {
+		'name': 'Full name',
+		'age': 'Age',
+		'phone': 'Phone number',
+		'gender': 'Gender',
+		'address': 'Address',
+		'pincode': 'Pincode',
+		'marital_status': 'Marital status',
+		'children': 'Children',
+		'email': 'Email',
+		'skills': 'Skills',
+		'experience': 'Experience',
+		'work_time': 'Work time',
+		'working_days': 'Working days',
+		'food_pref': 'Food preference',
+		'work_pref': 'Work preference',
+		'status': 'Availability status',
+		'photo': 'Profile photo',
+		'latest_photo': 'Latest photo',
+		'aadhaar_front': 'Aadhaar front',
+		'aadhaar_back': 'Aadhaar back',
+	}
+	for change in profile_changes:
+		label = field_labels.get(change.field_name, change.field_name.replace('_', ' ').title())
+		if change.field_name in {'photo', 'latest_photo', 'aadhaar_front', 'aadhaar_back'}:
+			message = f'{label} was changed.'
+		else:
+			old_value = change.old_value or 'Not set'
+			new_value = change.new_value or 'Not set'
+			message = f'{label} changed from "{old_value}" to "{new_value}".'
+		activities.append({
+			'title': f'Updated profile: {label}',
+			'message': message,
+			'time': change.changed_at,
+			'icon': 'fa-user-pen',
+			'color': 'blue',
+		})
 	accepted_jobs = ServiceRequest.objects.filter(
 		helper=helper,
 		status=ServiceRequest.STATUS_ACCEPTED,

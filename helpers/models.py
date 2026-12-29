@@ -1,4 +1,6 @@
 from django.db import models
+from django.db.models.signals import post_save, pre_save
+from django.dispatch import receiver
 
 
 class Helper(models.Model):
@@ -48,3 +50,62 @@ class Helper(models.Model):
 
     def __str__(self):
         return self.name
+
+
+class ProfileChange(models.Model):
+    helper = models.ForeignKey(
+        Helper,
+        on_delete=models.CASCADE,
+        related_name='profile_changes',
+    )
+    field_name = models.CharField(max_length=100)
+    old_value = models.TextField(blank=True)
+    new_value = models.TextField(blank=True)
+    changed_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ('-changed_at',)
+
+
+PROFILE_AUDIT_FIELDS = (
+    'name', 'age', 'phone', 'gender', 'address', 'pincode',
+    'marital_status', 'children', 'email', 'skills', 'experience',
+    'work_time', 'working_days', 'food_pref', 'work_pref', 'status',
+    'photo', 'latest_photo', 'aadhaar_front', 'aadhaar_back',
+)
+
+
+def _audit_value(value):
+    if value is None or value == '':
+        return ''
+    if isinstance(value, (list, dict)):
+        return str(value)
+    return str(value)
+
+
+@receiver(pre_save, sender=Helper)
+def capture_helper_old_values(sender, instance, **kwargs):
+    instance._profile_audit_old_values = {}
+    if instance.pk:
+        old_values = sender.objects.filter(pk=instance.pk).values(*PROFILE_AUDIT_FIELDS).first()
+        if old_values:
+            instance._profile_audit_old_values = old_values
+
+
+@receiver(post_save, sender=Helper)
+def record_helper_profile_changes(sender, instance, created, **kwargs):
+    if created:
+        return
+    old_values = getattr(instance, '_profile_audit_old_values', {})
+    if not old_values:
+        return
+    for field_name in PROFILE_AUDIT_FIELDS:
+        old_value = _audit_value(old_values.get(field_name))
+        new_value = _audit_value(getattr(instance, field_name))
+        if old_value != new_value:
+            ProfileChange.objects.create(
+                helper=instance,
+                field_name=field_name,
+                old_value=old_value,
+                new_value=new_value,
+            )
