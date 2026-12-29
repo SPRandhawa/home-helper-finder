@@ -104,6 +104,12 @@ def helper_schedule(request):
 def browse_helpers(request):
 	if Helper.objects.filter(username=request.user.get_username()).exists():
 		return redirect('helpers:list')
+	customer = Customer.objects.filter(username=request.user.get_username()).first()
+	if (
+		customer is None
+		or customer.verification_status != Customer.VERIFICATION_STATUS_VERIFIED
+	):
+		return render(request, 'waiting.html', {'waiting_type': 'customer'})
 	helpers = Helper.objects.filter(
 		verification_status=Helper.VERIFICATION_STATUS_VERIFIED,
 	).order_by('name')
