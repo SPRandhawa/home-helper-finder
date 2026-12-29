@@ -5,8 +5,13 @@
     <div class="alert alert-info">
         <h2>Signup submitted</h2>
         <p>
+            {% if waiting_type == 'customer' %}
+            Your customer registration has been submitted successfully.<br>
+            Please wait while our experts verify your identity and details.
+            {% else %}
             Your helper registration has been submitted successfully.<br>
             Please wait for 24 hours while our experts check your identity.
+            {% endif %}
         </p>
         <p>
             After verification, an approval or rejection message will be sent to you

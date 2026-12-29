@@ -8,6 +8,11 @@ from requests_app.models import ServiceRequest
 @login_required(login_url='/accounts/start/customer/')
 def dashboard(request):
     customer = Customer.objects.filter(username=request.user.get_username()).first()
+    if (
+        customer is None
+        or customer.verification_status != Customer.VERIFICATION_STATUS_VERIFIED
+    ):
+        return render(request, 'waiting.html', {'waiting_type': 'customer'})
     requests = ServiceRequest.objects.filter(
         customer=request.user,
     ).select_related('helper').order_by('-created_at')

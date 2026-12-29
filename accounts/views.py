@@ -55,6 +55,17 @@ def login_view(request, destination):
 				return render(request, 'waiting.html')
 			return redirect(DESTINATIONS[destination])
 
+		if destination == 'customer':
+			customer = Customer.objects.filter(username=user.username).first()
+			if (
+				customer is None
+				or customer.verification_status != Customer.VERIFICATION_STATUS_VERIFIED
+			):
+				return render(request, 'waiting.html', {
+					'waiting_type': 'customer',
+				})
+			return redirect(destination_data['url'])
+
 		return redirect(destination_data['url'])
 
 	return render(request, 'accounts/login.html', {
