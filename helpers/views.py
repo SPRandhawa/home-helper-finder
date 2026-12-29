@@ -2,11 +2,16 @@ import mimetypes
 
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
+from django.db import models
 from django.http import FileResponse, Http404
 from django.shortcuts import redirect, render
+from django.contrib.auth.models import User
+from django.shortcuts import get_object_or_404
 
 from .forms import HelperProfileForm
 from .models import Helper
+from customers.models import Customer
+from requests_app.forms import HelperToCustomerRequestForm
 from requests_app.models import ServiceRequest
 
 
@@ -23,6 +28,7 @@ def list_helpers(request):
 	available_requests = ServiceRequest.objects.filter(
 		status=ServiceRequest.STATUS_PENDING,
 		helper__isnull=True,
+		direction=ServiceRequest.DIRECTION_CUSTOMER_TO_HELPER,
 	).exclude(rejected_by=helper).select_related('customer').order_by('-created_at')
 	accepted_jobs = ServiceRequest.objects.filter(
 		helper=helper,
@@ -52,6 +58,78 @@ def list_helpers(request):
 		'upcoming_jobs': upcoming_jobs,
 		'pending_requests': available_requests.count(),
 		'accepted_jobs': accepted_jobs.count(),
+	})
+
+
+@login_required(login_url='/accounts/start/customer/')
+def browse_helpers(request):
+	if Helper.objects.filter(username=request.user.get_username()).exists():
+		return redirect('helpers:list')
+	helpers = Helper.objects.filter(
+		verification_status=Helper.VERIFICATION_STATUS_VERIFIED,
+	).order_by('name')
+	return render(request, 'helpers/browse.html', {'helpers': helpers})
+
+
+@login_required(login_url='/accounts/start/helper/')
+def jobs_and_requests(request):
+	helper = Helper.objects.filter(
+		username=request.user.get_username(),
+		verification_status=Helper.VERIFICATION_STATUS_VERIFIED,
+	).first()
+	if helper is None:
+		return render(request, 'waiting.html')
+
+	requested_for_me = ServiceRequest.objects.filter(
+		status=ServiceRequest.STATUS_PENDING,
+		direction=ServiceRequest.DIRECTION_CUSTOMER_TO_HELPER,
+	).filter(models.Q(helper=helper) | models.Q(helper__isnull=True)).exclude(
+		rejected_by=helper,
+	).select_related('customer').order_by('-created_at')
+	customers = Customer.objects.all().order_by('name')
+	return render(request, 'helpers/jobs_requests.html', {
+		'helper': helper,
+		'customers': customers,
+		'requested_for_me': requested_for_me,
+	})
+
+
+@login_required(login_url='/accounts/start/helper/')
+def send_request_to_customer(request, customer_username):
+	helper = Helper.objects.filter(
+		username=request.user.get_username(),
+		verification_status=Helper.VERIFICATION_STATUS_VERIFIED,
+	).first()
+	if helper is None:
+		return render(request, 'waiting.html')
+	customer = get_object_or_404(Customer, username=customer_username)
+	customer_user = User.objects.filter(username=customer.username).first()
+	if customer_user is None:
+		customer_user = User.objects.create(
+			username=customer.username,
+			password=customer.password,
+		)
+
+	if request.method == 'POST':
+		form = HelperToCustomerRequestForm(request.POST)
+		if form.is_valid():
+			service_request = form.save(commit=False)
+			service_request.customer = customer_user
+			service_request.helper = helper
+			service_request.direction = ServiceRequest.DIRECTION_HELPER_TO_CUSTOMER
+			service_request.customer_name = customer.name
+			service_request.customer_phone = customer.phone
+			service_request.customer_photo = customer.photo.name if customer.photo else ''
+			service_request.address = customer.address
+			service_request.save()
+			messages.success(request, f'Request sent to {customer.name}.')
+			return redirect('helpers:jobs_requests')
+	else:
+		form = HelperToCustomerRequestForm()
+	return render(request, 'helpers/send_request.html', {
+		'helper': helper,
+		'customer': customer,
+		'form': form,
 	})
 
 

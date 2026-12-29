@@ -47,3 +47,33 @@ class ServiceRequestForm(forms.ModelForm):
                 'w-full rounded-lg border border-slate-300 px-3 py-2 text-slate-900 '
                 'focus:border-green focus:outline-none',
             )
+
+
+class HelperToCustomerRequestForm(forms.ModelForm):
+    class Meta:
+        model = ServiceRequest
+        fields = (
+            'service_type',
+            'details',
+            'preferred_date',
+            'preferred_time',
+        )
+        widgets = {
+            'details': forms.Textarea(attrs={
+                'rows': 4,
+                'placeholder': 'Describe the work you can offer and your availability.',
+            }),
+            'preferred_date': forms.DateInput(attrs={'type': 'date'}),
+            'preferred_time': forms.TextInput(attrs={
+                'placeholder': 'For example, weekdays 9 AM–1 PM',
+            }),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for field in self.fields.values():
+            field.widget.attrs.setdefault(
+                'class',
+                'w-full rounded-lg border border-slate-300 px-3 py-2 text-slate-900 '
+                'focus:border-green focus:outline-none',
+            )

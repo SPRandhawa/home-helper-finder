@@ -12,7 +12,7 @@ def dashboard(request):
         'heading': 'Welcome to your customer dashboard',
         'intro': 'Find home helpers and keep track of your service requests.',
         'actions': [
-            {'label': 'Find helpers', 'url_name': 'helpers:list'},
+            {'label': 'Find helpers', 'url_name': 'helpers:browse'},
             {'label': 'View requests', 'url_name': 'requests:list'},
         ],
     })

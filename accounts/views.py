@@ -6,6 +6,7 @@ from django.db import IntegrityError, transaction
 from django.shortcuts import redirect, render
 
 from helpers.models import Helper
+from customers.models import Customer
 
 
 DESTINATIONS = {
@@ -86,11 +87,68 @@ def create_account(request, destination):
 		return redirect('accounts:terms_consent', destination=destination)
 
 	form = UserCreationForm(
-		request.POST if request.method == 'POST' and destination == 'customer' else None
+		request.POST if request.method == 'POST' and destination == 'customer' and 'password' not in request.POST else None
 	)
 	if request.method == 'POST' and destination == 'customer':
+		if 'password' in request.POST:
+			username = request.POST.get('username', '').strip()
+			password = request.POST.get('password', '')
+			if not username or not password:
+				return render(request, 'accounts/create_customer.html', {
+					'error': 'Username and password are required.',
+				})
+			if User.objects.filter(username=username).exists() or Customer.objects.filter(username=username).exists():
+				return render(request, 'accounts/create_customer.html', {
+					'error': 'User already exists. Please choose another username.',
+				})
+			if Customer.objects.filter(phone=request.POST.get('phone', '')).exists():
+				return render(request, 'accounts/create_customer.html', {
+					'error': 'Phone number already registered.',
+				})
+			try:
+				with transaction.atomic():
+					user = User.objects.create_user(username=username, password=password)
+					customer = Customer(
+						name=request.POST.get('name', ''),
+						occupation=request.POST.get('occupation', ''),
+						age=int(request.POST.get('age', 0) or 0),
+						phone=request.POST.get('phone', ''),
+						gender=request.POST.get('gender', ''),
+						pincode=request.POST.get('pincode', ''),
+						address=request.POST.get('address', ''),
+						marital_status=request.POST.get('marital_status', ''),
+						children=int(request.POST.get('children', 0) or 0),
+						email=request.POST.get('email') or '',
+						username=username,
+						photo=request.FILES.get('photo'),
+						latest_photo=request.FILES.get('latest_photo'),
+						aadhaar_front=request.FILES.get('aadhaar_front'),
+						aadhaar_back=request.FILES.get('aadhaar_back'),
+					)
+					customer.set_password(password)
+					customer.save()
+				login(request, user)
+				request.session.pop(f'signup_consent_{destination}', None)
+				return redirect(destination_data['url'])
+			except (IntegrityError, ValueError):
+				return render(request, 'accounts/create_customer.html', {
+					'error': 'Please check the details and try again.',
+				})
 		if form.is_valid():
 			user = form.save()
+			Customer.objects.create(
+				name=user.get_username(),
+				occupation='',
+				age=0,
+				phone=f'auth-{user.pk}',
+				gender='other',
+				pincode='',
+				address='',
+				marital_status='',
+				children=0,
+				username=user.get_username(),
+				password=user.password,
+			)
 			login(request, user)
 			request.session.pop(f'signup_consent_{destination}', None)
 			return redirect(destination_data['url'])

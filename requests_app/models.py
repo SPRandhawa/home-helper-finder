@@ -8,6 +8,8 @@ class ServiceRequest(models.Model):
     STATUS_PENDING = 'pending'
     STATUS_ACCEPTED = 'accepted'
     STATUS_CANCELLED = 'cancelled'
+    DIRECTION_CUSTOMER_TO_HELPER = 'customer_to_helper'
+    DIRECTION_HELPER_TO_CUSTOMER = 'helper_to_customer'
 
     STATUS_CHOICES = [
         (STATUS_PENDING, 'Pending'),
@@ -55,6 +57,14 @@ class ServiceRequest(models.Model):
         max_length=20,
         choices=STATUS_CHOICES,
         default=STATUS_PENDING,
+    )
+    direction = models.CharField(
+        max_length=20,
+        choices=[
+            (DIRECTION_CUSTOMER_TO_HELPER, 'Customer to helper'),
+            (DIRECTION_HELPER_TO_CUSTOMER, 'Helper to customer'),
+        ],
+        default=DIRECTION_CUSTOMER_TO_HELPER,
     )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

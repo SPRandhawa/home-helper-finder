@@ -8,8 +8,14 @@
     <h1 class="mt-2 text-3xl font-bold text-navy">Create a job request</h1>
     <p class="mt-2 mb-6 text-slate-600">Share the job details with verified helpers. Your name, photo, address, and contact number will appear on the request card.</p>
 
+    {% if target_helper %}
+    <div class="mb-5 rounded-xl border border-green-200 bg-green-50 p-4">
+        <p class="font-semibold text-green-800">Sending this request specifically to {{ target_helper.name }}.</p>
+    </div>
+    {% endif %}
     <form method="post" enctype="multipart/form-data" class="space-y-5">
         {% csrf_token %}
+        {% if target_helper %}<input type="hidden" name="helper_id" value="{{ target_helper.pk }}">{% endif %}
         {% for field in form %}
         <div>
             <label for="{{ field.id_for_label }}" class="mb-2 block text-sm font-semibold text-slate-700">{{ field.label }}</label>
