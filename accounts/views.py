@@ -221,13 +221,22 @@ def create_account(request, destination):
 
 @login_required(login_url='/accounts/start/customer/')
 def dashboard(request):
+	customer = Customer.objects.filter(username=request.user.get_username()).first()
+	if customer is not None:
+		actions = [
+			{'label': 'Find helpers', 'url_name': 'helpers:browse'},
+			{'label': 'View helpers', 'url_name': 'helpers:browse'},
+			{'label': 'View requests', 'url_name': 'requests:list'},
+		]
+	else:
+		actions = [
+			{'label': 'Find helpers', 'url_name': 'helpers:list'},
+			{'label': 'View requests', 'url_name': 'requests:list'},
+		]
 	return render(request, 'app_dashboard.html', {
 		'active_page': 'accounts',
 		'eyebrow': 'Your account',
 		'heading': 'Welcome to your account',
 		'intro': 'Manage your profile and choose how you use Home Helper Finder.',
-		'actions': [
-			{'label': 'Find helpers', 'url_name': 'helpers:list'},
-			{'label': 'View requests', 'url_name': 'requests:list'},
-		],
+		'actions': actions,
 	})
