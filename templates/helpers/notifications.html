@@ -1,0 +1,77 @@
+{% extends 'helpers/dashboard.html' %}
+
+{% block title %}Notifications | Home Helper Finder{% endblock %}
+
+{% block extra_css %}
+{{ block.super }}
+<style>
+.notification-card {
+    border: 1px solid #e5eaf0;
+    border-radius: 16px;
+    background: #fff;
+    box-shadow: 0 7px 24px rgba(11,48,82,.06);
+}
+.notification-card.unread {
+    border-left: 4px solid #78b91b;
+    background: #fbfdf8;
+}
+.notification-icon {
+    width: 46px;
+    height: 46px;
+    border-radius: 13px;
+    background: #eef7df;
+    color: #78b91b;
+}
+</style>
+{% endblock %}
+
+{% block dashboard_content %}
+<section class="mx-auto max-w-5xl">
+    <div class="mb-7 flex flex-wrap items-end justify-between gap-4">
+        <div>
+            <p class="text-sm font-bold uppercase tracking-wider text-green">Helper space</p>
+            <h1 class="mt-2 text-3xl font-bold text-navy">Notifications</h1>
+            <p class="mt-2 text-slate-600">New requests, accepted jobs, customer responses, and profile verification.</p>
+        </div>
+        <span class="rounded-full bg-navy px-4 py-2 text-sm font-semibold text-white">{{ unread_count }} unread</span>
+    </div>
+
+    <form method="post" class="mb-5">
+        {% csrf_token %}
+        <button type="submit" class="rounded-lg border border-green px-4 py-2 font-semibold text-green hover:bg-green hover:text-white">
+            Mark all as read
+        </button>
+    </form>
+
+    <div class="space-y-4">
+        {% for notification in notifications %}
+        <article class="notification-card {% if not notification.read %}unread{% endif %} p-5">
+            <div class="flex items-start gap-4">
+                <div class="notification-icon flex shrink-0 items-center justify-center">
+                    <i class="fas {{ notification.icon }}"></i>
+                </div>
+                <div class="flex-grow">
+                    <div class="flex flex-wrap items-start justify-between gap-2">
+                        <h2 class="text-lg font-bold text-navy">{{ notification.title }}</h2>
+                        {% if not notification.read %}
+                        <span class="rounded-full bg-green-100 px-2 py-1 text-xs font-semibold text-green-800">Unread</span>
+                        {% endif %}
+                    </div>
+                    <p class="mt-2 text-slate-700">{{ notification.message }}</p>
+                    <p class="mt-2 text-sm text-slate-500">{{ notification.time|date:"M j, Y · g:i A" }}</p>
+                    <a href="{% url notification.link %}" class="mt-3 inline-block text-sm font-semibold text-green hover:text-green-dark">
+                        View details <i class="fas fa-arrow-right ml-1"></i>
+                    </a>
+                </div>
+            </div>
+        </article>
+        {% empty %}
+        <div class="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center">
+            <i class="fas fa-bell-slash text-4xl text-slate-300"></i>
+            <p class="mt-3 font-semibold text-navy">No notifications yet.</p>
+            <p class="mt-1 text-sm text-slate-600">New requests and customer responses will appear here.</p>
+        </div>
+        {% endfor %}
+    </div>
+</section>
+{% endblock %}

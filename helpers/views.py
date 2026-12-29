@@ -100,6 +100,95 @@ def helper_schedule(request):
 	})
 
 
+@login_required(login_url='/accounts/start/helper/')
+def helper_notifications(request):
+	helper = Helper.objects.filter(
+		username=request.user.get_username(),
+		verification_status=Helper.VERIFICATION_STATUS_VERIFIED,
+	).first()
+	if helper is None:
+		return render(request, 'waiting.html')
+
+	pending_requests = ServiceRequest.objects.filter(
+		status=ServiceRequest.STATUS_PENDING,
+		direction=ServiceRequest.DIRECTION_CUSTOMER_TO_HELPER,
+	).filter(models.Q(helper=helper) | models.Q(helper__isnull=True)).exclude(
+		rejected_by=helper,
+	).select_related('customer').order_by('-created_at')
+	accepted_jobs = ServiceRequest.objects.filter(
+		helper=helper,
+		status=ServiceRequest.STATUS_ACCEPTED,
+	).select_related('customer').order_by('-updated_at')
+	customer_responses = ServiceRequest.objects.filter(
+		helper=helper,
+		direction=ServiceRequest.DIRECTION_HELPER_TO_CUSTOMER,
+		status__in=[
+			ServiceRequest.STATUS_ACCEPTED,
+			ServiceRequest.STATUS_CANCELLED,
+		],
+	).select_related('customer').order_by('-updated_at')
+
+	notifications = []
+	for job in pending_requests:
+		notifications.append({
+			'key': f'pending-{job.pk}',
+			'title': 'New customer request',
+			'message': f'{job.customer_name} requested {job.get_service_type_display()}.',
+			'time': job.created_at,
+			'icon': 'fa-paper-plane',
+			'link': 'helpers:jobs_requests',
+		})
+	for job in accepted_jobs:
+		notifications.append({
+			'key': f'accepted-{job.pk}',
+			'title': 'Job accepted',
+			'message': f'You accepted {job.customer_name}\'s {job.get_service_type_display()} request.',
+			'time': job.updated_at,
+			'icon': 'fa-circle-check',
+			'link': 'helpers:schedule',
+		})
+	for job in customer_responses:
+		accepted = job.status == ServiceRequest.STATUS_ACCEPTED
+		notifications.append({
+			'key': f'response-{job.pk}-{job.status}',
+			'title': 'Customer accepted your request' if accepted else 'Customer rejected your request',
+			'message': (
+				f'{job.customer_name} accepted your {job.get_service_type_display()} request.'
+				if accepted else
+				f'{job.customer_name} rejected your {job.get_service_type_display()} request.'
+			),
+			'time': job.updated_at,
+			'icon': 'fa-circle-check' if accepted else 'fa-circle-xmark',
+			'link': 'helpers:jobs_requests',
+		})
+	if helper.verified_at:
+		notifications.append({
+			'key': f'verified-{helper.pk}-{helper.verified_at.timestamp()}',
+			'title': 'Profile verified',
+			'message': 'Your helper profile has been verified by an admin.',
+			'time': helper.verified_at,
+			'icon': 'fa-shield-halved',
+			'link': 'helpers:profile',
+		})
+
+	notifications.sort(key=lambda item: item['time'], reverse=True)
+	read_keys = set(request.session.get('helper_notification_read', []))
+	for notification in notifications:
+		notification['read'] = notification['key'] in read_keys
+	unread_count = sum(not notification['read'] for notification in notifications)
+
+	if request.method == 'POST':
+		request.session['helper_notification_read'] = [item['key'] for item in notifications]
+		request.session.modified = True
+		return redirect('helpers:notifications')
+
+	return render(request, 'helpers/notifications.html', {
+		'helper': helper,
+		'notifications': notifications,
+		'unread_count': unread_count,
+	})
+
+
 @login_required(login_url='/accounts/start/customer/')
 def browse_helpers(request):
 	if Helper.objects.filter(username=request.user.get_username()).exists():
