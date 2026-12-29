@@ -1,4 +1,5 @@
 import mimetypes
+from datetime import date
 
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
@@ -58,6 +59,44 @@ def list_helpers(request):
 		'upcoming_jobs': upcoming_jobs,
 		'pending_requests': available_requests.count(),
 		'accepted_jobs': accepted_jobs.count(),
+	})
+
+
+@login_required(login_url='/accounts/start/helper/')
+def helper_schedule(request):
+	helper = Helper.objects.filter(
+		username=request.user.get_username(),
+		verification_status=Helper.VERIFICATION_STATUS_VERIFIED,
+	).first()
+	if helper is None:
+		return render(request, 'waiting.html')
+
+	week_days = [
+		('Monday', 'Mon'),
+		('Tuesday', 'Tue'),
+		('Wednesday', 'Wed'),
+		('Thursday', 'Thu'),
+		('Friday', 'Fri'),
+		('Saturday', 'Sat'),
+		('Sunday', 'Sun'),
+	]
+	working_days = helper.working_days or []
+	schedule_days = [
+		{'name': name, 'short': short, 'active': name in working_days}
+		for name, short in week_days
+	]
+	today = date.today()
+	upcoming_jobs = ServiceRequest.objects.filter(
+		helper=helper,
+		status=ServiceRequest.STATUS_ACCEPTED,
+	).filter(
+		models.Q(preferred_date__gte=today) | models.Q(preferred_date__isnull=True)
+	).select_related('customer').order_by('preferred_date', 'preferred_time', '-created_at')
+
+	return render(request, 'helpers/schedule.html', {
+		'helper': helper,
+		'schedule_days': schedule_days,
+		'upcoming_jobs': upcoming_jobs,
 	})
 
 

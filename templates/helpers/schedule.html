@@ -1,0 +1,140 @@
+{% extends 'helpers/dashboard.html' %}
+
+{% block title %}My Schedule | Home Helper Finder{% endblock %}
+
+{% block extra_css %}
+{{ block.super }}
+<style>
+.schedule-hero {
+    background: linear-gradient(135deg, #0b3052, #134675);
+    border-radius: 22px;
+    box-shadow: 0 15px 35px rgba(11,48,82,.14);
+}
+.schedule-card {
+    border: 1px solid #e5eaf0;
+    border-radius: 18px;
+    background: #fff;
+    box-shadow: 0 8px 28px rgba(11,48,82,.06);
+}
+.day-card {
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    background: #f8fafc;
+    min-height: 92px;
+}
+.day-card.active {
+    border-color: #78b91b;
+    background: #f1f8e8;
+    color: #0b3052;
+}
+.day-card.active .day-dot {
+    background: #78b91b;
+    box-shadow: 0 0 0 4px rgba(120,185,27,.14);
+}
+.day-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: #cbd5e1;
+}
+.job-card {
+    border-left: 4px solid #78b91b;
+}
+</style>
+{% endblock %}
+
+{% block dashboard_content %}
+<section class="mx-auto max-w-6xl">
+    <div class="schedule-hero mb-7 px-6 py-7 text-white sm:px-8">
+        <p class="text-xs font-bold uppercase tracking-widest text-green-200">Helper schedule</p>
+        <h1 class="mt-2 text-3xl font-bold">My Schedule</h1>
+        <p class="mt-2 text-white/75">See your working days, work time, and accepted jobs in one place.</p>
+    </div>
+
+    <div class="grid grid-cols-1 gap-5 lg:grid-cols-3">
+        <div class="schedule-card p-5 lg:col-span-2">
+            <div class="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                    <h2 class="text-xl font-bold text-navy">My working days</h2>
+                    <p class="mt-1 text-sm text-slate-600">Green days are the days you selected on your profile.</p>
+                </div>
+                <a href="{% url 'helpers:profile' %}" class="rounded-lg border border-green px-4 py-2 text-sm font-semibold text-green hover:bg-green hover:text-white">
+                    Edit working days
+                </a>
+            </div>
+            <div class="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
+                {% for day in schedule_days %}
+                <div class="day-card {% if day.active %}active{% endif %} flex flex-col items-center justify-center p-3 text-center">
+                    <span class="day-dot mb-3"></span>
+                    <span class="text-xs font-bold uppercase tracking-wide text-slate-500">{{ day.short }}</span>
+                    <span class="mt-1 text-sm font-semibold">{{ day.name }}</span>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+
+        <div class="schedule-card p-5">
+            <h2 class="text-xl font-bold text-navy">Daily work time</h2>
+            <div class="mt-5 rounded-xl bg-green-50 p-5 text-center">
+                <i class="fas fa-clock text-3xl text-green"></i>
+                <p class="mt-3 text-2xl font-bold text-navy">{{ helper.work_time|default:"Not set" }}</p>
+                <p class="mt-1 text-sm text-slate-600">Your preferred work time from profile</p>
+            </div>
+            <a href="{% url 'helpers:profile' %}" class="mt-4 inline-flex w-full justify-center rounded-lg border border-slate-300 px-4 py-2 font-semibold text-navy hover:bg-slate-50">
+                Update profile schedule
+            </a>
+        </div>
+    </div>
+
+    <div class="schedule-card mt-7 p-5 sm:p-7">
+        <div class="mb-6 flex flex-wrap items-end justify-between gap-3">
+            <div>
+                <h2 class="text-2xl font-bold text-navy">Upcoming accepted jobs</h2>
+                <p class="mt-1 text-slate-600">Jobs you accepted that have a future date or flexible date.</p>
+            </div>
+            <span class="rounded-full bg-navy px-3 py-1 text-sm font-semibold text-white">{{ upcoming_jobs|length }} jobs</span>
+        </div>
+
+        <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+            {% for job in upcoming_jobs %}
+            <article class="job-card rounded-xl border border-slate-200 bg-white p-5">
+                <div class="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                        <h3 class="text-lg font-bold text-navy">{{ job.customer_name }}</h3>
+                        <p class="mt-1 text-sm font-semibold text-green-700">{{ job.get_service_type_display }}</p>
+                    </div>
+                    <span class="rounded-full bg-green-100 px-3 py-1 text-sm font-semibold text-green-800">Accepted</span>
+                </div>
+                <dl class="mt-4 space-y-2 text-sm text-slate-700">
+                    <div>
+                        <dt class="inline font-semibold">Date:</dt>
+                        <dd class="inline">{% if job.preferred_date %}{{ job.preferred_date|date:"D, M j, Y" }}{% else %}Flexible date{% endif %}</dd>
+                    </div>
+                    <div>
+                        <dt class="inline font-semibold">Time:</dt>
+                        <dd class="inline">{{ job.preferred_time|default:"Flexible time" }}</dd>
+                    </div>
+                    <div>
+                        <dt class="inline font-semibold">Address:</dt>
+                        <dd class="inline">{{ job.address }}</dd>
+                    </div>
+                    <div>
+                        <dt class="inline font-semibold">Phone:</dt>
+                        <dd class="inline">{{ job.customer_phone }}</dd>
+                    </div>
+                </dl>
+                {% if job.details %}
+                <p class="mt-4 whitespace-pre-line border-t border-slate-100 pt-4 text-sm text-slate-600">{{ job.details }}</p>
+                {% endif %}
+            </article>
+            {% empty %}
+            <div class="col-span-full rounded-xl border border-dashed border-slate-300 bg-slate-50 p-8 text-center">
+                <i class="fas fa-calendar-check text-4xl text-slate-300"></i>
+                <p class="mt-3 font-semibold text-navy">No upcoming accepted jobs.</p>
+                <p class="mt-1 text-sm text-slate-600">Accepted customer requests will appear here.</p>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</section>
+{% endblock %}

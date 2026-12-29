@@ -10,6 +10,7 @@ urlpatterns = [
     path('', views.list_helpers, name='list'),
     path('browse/', views.browse_helpers, name='browse'),
     path('jobs-requests/', views.jobs_and_requests, name='jobs_requests'),
+    path('schedule/', views.helper_schedule, name='schedule'),
     path(
         'send-request/<str:customer_username>/',
         views.send_request_to_customer,
