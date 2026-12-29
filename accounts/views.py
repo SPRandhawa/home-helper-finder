@@ -225,7 +225,7 @@ def dashboard(request):
 	if customer is not None:
 		actions = [
 			{'label': 'Find helpers', 'url_name': 'helpers:browse'},
-			{'label': 'View helpers', 'url_name': 'helpers:browse'},
+			{'label': 'View helpers', 'url_name': 'customers:view'},
 			{'label': 'View requests', 'url_name': 'requests:list'},
 		]
 	else:

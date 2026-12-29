@@ -1,0 +1,16 @@
+{% extends 'dashboard.html' %}
+
+{% block title %}View helpers | Home Helper Finder{% endblock %}
+
+{% block dashboard_content %}
+<section class="mx-auto max-w-6xl">
+    <div class="mb-7">
+        <p class="text-sm font-bold uppercase tracking-wider text-green">Customer space</p>
+        <h1 class="mt-2 text-3xl font-bold text-navy">View verified helpers</h1>
+        <p class="mt-2 text-slate-600">Every verified helper is shown below with complete public profile details.</p>
+    </div>
+    <div class="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
+        {% include 'helpers/_helper_cards.html' %}
+    </div>
+</section>
+{% endblock %}

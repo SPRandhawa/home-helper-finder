@@ -3,6 +3,7 @@ from django.shortcuts import render, redirect
 from django.contrib import messages
 from .models import Customer
 from requests_app.models import ServiceRequest
+from helpers.models import Helper
 
 
 @login_required(login_url='/accounts/start/customer/')
@@ -27,6 +28,20 @@ def dashboard(request):
             helper__isnull=False,
         )[:5],
     })
+
+
+@login_required(login_url='/accounts/start/customer/')
+def view_helpers(request):
+    customer = Customer.objects.filter(username=request.user.get_username()).first()
+    if (
+        customer is None
+        or customer.verification_status != Customer.VERIFICATION_STATUS_VERIFIED
+    ):
+        return render(request, 'waiting.html', {'waiting_type': 'customer'})
+    helpers = Helper.objects.filter(
+        verification_status=Helper.VERIFICATION_STATUS_VERIFIED,
+    ).order_by('name')
+    return render(request, 'customers/view.html', {'helpers': helpers})
 
 
 def register_customer_view(request):
