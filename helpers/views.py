@@ -189,6 +189,94 @@ def helper_notifications(request):
 	})
 
 
+@login_required(login_url='/accounts/start/helper/')
+def helper_recent_activity(request):
+	helper = Helper.objects.filter(
+		username=request.user.get_username(),
+		verification_status=Helper.VERIFICATION_STATUS_VERIFIED,
+	).first()
+	if helper is None:
+		return render(request, 'waiting.html')
+
+	activities = []
+	accepted_jobs = ServiceRequest.objects.filter(
+		helper=helper,
+		status=ServiceRequest.STATUS_ACCEPTED,
+	).select_related('customer').order_by('-updated_at')
+	for job in accepted_jobs:
+		activities.append({
+			'title': 'Accepted a customer request',
+			'message': f'You accepted {job.customer_name}\'s {job.get_service_type_display()} request.',
+			'time': job.updated_at,
+			'icon': 'fa-circle-check',
+			'color': 'green',
+		})
+
+	rejected_requests = ServiceRequest.objects.filter(
+		status=ServiceRequest.STATUS_PENDING,
+		direction=ServiceRequest.DIRECTION_CUSTOMER_TO_HELPER,
+		rejected_by=helper,
+	).select_related('customer').order_by('-created_at')
+	for job in rejected_requests:
+		activities.append({
+			'title': 'Rejected a customer request',
+			'message': f'You rejected {job.customer_name}\'s {job.get_service_type_display()} request.',
+			'time': job.created_at,
+			'icon': 'fa-circle-xmark',
+			'color': 'red',
+		})
+
+	sent_requests = ServiceRequest.objects.filter(
+		helper=helper,
+		direction=ServiceRequest.DIRECTION_HELPER_TO_CUSTOMER,
+	).select_related('customer').order_by('-created_at')
+	for job in sent_requests:
+		activities.append({
+			'title': 'Sent a request to a customer',
+			'message': f'You sent {job.customer_name} a {job.get_service_type_display()} request.',
+			'time': job.created_at,
+			'icon': 'fa-paper-plane',
+			'color': 'blue',
+		})
+
+	customer_responses = ServiceRequest.objects.filter(
+		helper=helper,
+		direction=ServiceRequest.DIRECTION_HELPER_TO_CUSTOMER,
+		status__in=[
+			ServiceRequest.STATUS_ACCEPTED,
+			ServiceRequest.STATUS_CANCELLED,
+		],
+	).select_related('customer').order_by('-updated_at')
+	for job in customer_responses:
+		accepted = job.status == ServiceRequest.STATUS_ACCEPTED
+		activities.append({
+			'title': 'Customer accepted your request' if accepted else 'Customer rejected your request',
+			'message': (
+				f'{job.customer_name} accepted your {job.get_service_type_display()} request.'
+				if accepted else
+				f'{job.customer_name} rejected your {job.get_service_type_display()} request.'
+			),
+			'time': job.updated_at,
+			'icon': 'fa-circle-check' if accepted else 'fa-circle-xmark',
+			'color': 'green' if accepted else 'red',
+		})
+
+	if helper.verified_at:
+		activities.append({
+			'title': 'Profile verified',
+			'message': 'An admin verified your helper profile.',
+			'time': helper.verified_at,
+			'icon': 'fa-shield-halved',
+			'color': 'green',
+		})
+
+	activities.sort(key=lambda item: item['time'], reverse=True)
+	return render(request, 'helpers/recent_activity.html', {
+		'helper': helper,
+		'activities': activities,
+	})
+
+
 @login_required(login_url='/accounts/start/customer/')
 def browse_helpers(request):
 	if Helper.objects.filter(username=request.user.get_username()).exists():
