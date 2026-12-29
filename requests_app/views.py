@@ -6,6 +6,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
 from helpers.models import Helper
+from customers.models import Customer
 
 from .forms import ServiceRequestForm
 from .models import ServiceRequest
@@ -20,16 +21,24 @@ def _verified_helper_for(user):
 
 @login_required(login_url='/accounts/start/customer/')
 def request_list(request):
-    if Helper.objects.filter(username=request.user.get_username()).exists():
+    customer = Customer.objects.filter(username=request.user.get_username()).first()
+    if customer is None and Helper.objects.filter(username=request.user.get_username()).exists():
         return HttpResponseForbidden('Helper accounts should use the helper dashboard.')
+    if customer is not None and customer.verification_status != Customer.VERIFICATION_STATUS_VERIFIED:
+        return render(request, 'waiting.html', {'waiting_type': 'customer'})
     requests = ServiceRequest.objects.filter(customer=request.user).select_related('helper')
     return render(request, 'requests_app/list.html', {'service_requests': requests})
 
 
 @login_required(login_url='/accounts/start/customer/')
 def create_request(request):
-    if Helper.objects.filter(username=request.user.get_username()).exists():
+    customer = Customer.objects.filter(username=request.user.get_username()).first()
+    if customer is None and Helper.objects.filter(username=request.user.get_username()).exists():
         return HttpResponseForbidden('Only customer accounts can create service requests.')
+    if customer is None:
+        return render(request, 'waiting.html', {'waiting_type': 'customer'})
+    if customer.verification_status != Customer.VERIFICATION_STATUS_VERIFIED:
+        return render(request, 'waiting.html', {'waiting_type': 'customer'})
 
     helper_id = request.GET.get('helper_id')
     target_helper = None
@@ -120,8 +129,11 @@ def decide_request(request, request_id, decision):
 @login_required(login_url='/accounts/start/customer/')
 @require_POST
 def customer_decide_request(request, request_id, decision):
-    if Helper.objects.filter(username=request.user.get_username()).exists():
+    customer = Customer.objects.filter(username=request.user.get_username()).first()
+    if customer is None and Helper.objects.filter(username=request.user.get_username()).exists():
         return HttpResponseForbidden('Helper accounts cannot decide customer requests.')
+    if customer is None or customer.verification_status != Customer.VERIFICATION_STATUS_VERIFIED:
+        return render(request, 'waiting.html', {'waiting_type': 'customer'})
     if decision not in {'accept', 'reject'}:
         return HttpResponseForbidden('Invalid request action.')
 

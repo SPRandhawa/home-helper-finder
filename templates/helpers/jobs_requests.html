@@ -40,7 +40,6 @@
                     <div><dt class="inline font-semibold">Address:</dt> <dd class="inline">{{ customer.address|default:"Not provided" }}</dd></div>
                     <div><dt class="inline font-semibold">Marital status:</dt> <dd class="inline">{{ customer.marital_status|default:"Not provided" }}</dd></div>
                     <div><dt class="inline font-semibold">Children:</dt> <dd class="inline">{{ customer.children|default:"0" }}</dd></div>
-                    <div><dt class="inline font-semibold">Phone:</dt> <dd class="inline">{{ customer.phone|default:"Not provided" }}</dd></div>
                 </dl>
                 <a href="{% url 'helpers:send_request' customer.username %}" class="mt-5 inline-flex w-full justify-center rounded-lg bg-green px-4 py-3 font-semibold text-white hover:bg-green-dark">
                     Send request
