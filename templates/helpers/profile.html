@@ -2,32 +2,152 @@
 
 {% block title %}My Profile | Home Helper Finder{% endblock %}
 
-{% block dashboard_content %}
-<section class="mx-auto max-w-5xl">
-    <div class="mb-6">
-        <p class="text-sm font-bold uppercase tracking-wider text-green">Helper account</p>
-        <h1 class="mt-2 text-3xl font-bold text-navy">My Profile</h1>
-        <p class="mt-2 text-slate-600">View and update your profile information.</p>
-    </div>
+{% block extra_css %}
+{{ block.super }}
+<style>
+.profile-hero {
+    background: linear-gradient(135deg, #0b3052 0%, #134675 55%, #78b91b 145%);
+    border-radius: 24px;
+    box-shadow: 0 18px 45px rgba(11, 48, 82, .16);
+    overflow: hidden;
+    position: relative;
+}
+.profile-hero::after {
+    content: "";
+    position: absolute;
+    width: 220px;
+    height: 220px;
+    right: -70px;
+    top: -95px;
+    border-radius: 50%;
+    background: rgba(255,255,255,.08);
+}
+.profile-avatar {
+    width: 112px;
+    height: 112px;
+    border: 5px solid rgba(255,255,255,.92);
+    box-shadow: 0 10px 28px rgba(0,0,0,.22);
+}
+.profile-edit-card,
+.profile-info-card {
+    border: 1px solid #e5eaf0;
+    border-radius: 20px;
+    background: #fff;
+    box-shadow: 0 8px 30px rgba(11,48,82,.07);
+}
+.profile-edit-card .profile-form-field label {
+    color: #34495e;
+    font-size: .875rem;
+    font-weight: 700;
+}
+.profile-edit-card input:not([type="checkbox"]):not([type="file"]),
+.profile-edit-card select,
+.profile-edit-card textarea {
+    min-height: 46px;
+    border: 1px solid #d5dde6 !important;
+    border-radius: 10px !important;
+    background: #fbfcfd;
+    padding: .72rem .9rem !important;
+    transition: border-color .2s ease, box-shadow .2s ease, background .2s ease;
+}
+.profile-edit-card input:not([type="checkbox"]):not([type="file"]):focus,
+.profile-edit-card select:focus,
+.profile-edit-card textarea:focus {
+    border-color: #78b91b !important;
+    background: #fff;
+    box-shadow: 0 0 0 3px rgba(120,185,27,.13);
+    outline: none;
+}
+.profile-edit-card input[type="file"] {
+    width: 100%;
+    min-height: 46px;
+    border: 1px dashed #aebbc8;
+    border-radius: 10px;
+    background: #fbfcfd;
+    padding: .55rem;
+}
+.profile-edit-card input[type="checkbox"] {
+    accent-color: #78b91b;
+}
+.profile-section-title {
+    display: flex;
+    align-items: center;
+    gap: .65rem;
+    color: #0b3052;
+    font-size: 1.05rem;
+    font-weight: 800;
+}
+.profile-section-title i {
+    display: inline-flex;
+    width: 34px;
+    height: 34px;
+    align-items: center;
+    justify-content: center;
+    border-radius: 10px;
+    background: #eef7df;
+    color: #78b91b;
+}
+.profile-info-item {
+    border-bottom: 1px solid #edf1f5;
+    padding: .9rem 0;
+}
+.profile-info-item:last-child {
+    border-bottom: 0;
+}
+.profile-save-button {
+    background: linear-gradient(135deg, #78b91b, #5e9910);
+    border: 0;
+    border-radius: 12px;
+    box-shadow: 0 8px 18px rgba(120,185,27,.22);
+}
+.profile-save-button:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 10px 22px rgba(120,185,27,.28);
+}
+@media (max-width: 640px) {
+    .profile-hero {
+        border-radius: 18px;
+    }
+    .profile-avatar {
+        width: 92px;
+        height: 92px;
+    }
+}
+</style>
+{% endblock %}
 
-    <div class="rounded-2xl bg-white p-6 shadow-sm sm:p-8">
-        <div class="mb-8 flex flex-wrap items-center gap-5 border-b border-slate-200 pb-6">
+{% block dashboard_content %}
+<section class="mx-auto max-w-6xl">
+    <div class="profile-hero mb-7 px-6 py-8 text-white sm:px-9 sm:py-9">
+        <div class="relative z-10 flex flex-wrap items-center gap-6">
             {% if photo_available %}
-                <img src="{% url 'helpers:profile_photo' %}" alt="Profile photo of {{ helper.name }}" class="h-24 w-24 rounded-full border-2 border-green object-cover">
+                <img src="{% url 'helpers:profile_photo' %}" alt="Profile photo of {{ helper.name }}" class="profile-avatar rounded-full object-cover">
             {% else %}
-                <div class="flex h-24 w-24 items-center justify-center rounded-full border-2 border-green bg-slate-100 text-3xl font-bold text-navy" aria-label="No profile photo uploaded">
+                <div class="profile-avatar flex items-center justify-center rounded-full bg-white text-4xl font-bold text-navy" aria-label="No profile photo uploaded">
                     {{ helper.name|first|upper }}
                 </div>
             {% endif %}
             <div>
-                <h2 class="text-2xl font-bold text-navy">{{ helper.name }}</h2>
-                <p class="mt-1 text-slate-600">@{{ helper.username }}</p>
+                <p class="mb-2 text-xs font-bold uppercase tracking-widest text-green-200">Helper profile</p>
+                <h1 class="text-3xl font-bold sm:text-4xl">{{ helper.name }}</h1>
+                <p class="mt-2 text-white/75">@{{ helper.username }}</p>
+                <div class="mt-4 flex flex-wrap gap-2">
+                    <span class="rounded-full bg-white/15 px-3 py-1 text-sm">{{ helper.status|default:"Available" }}</span>
+                    <span class="rounded-full bg-white/15 px-3 py-1 text-sm">{{ helper.work_time|default:"Work time not set" }}</span>
+                </div>
             </div>
         </div>
+    </div>
 
+    <div class="profile-edit-card mb-7 p-6 sm:p-8">
         {% for message in messages %}
             <p class="mb-5 rounded-lg bg-green-50 p-4 text-green-800">{{ message }}</p>
         {% endfor %}
+
+        <div class="mb-7 border-b border-slate-200 pb-5">
+            <h2 class="text-2xl font-bold text-navy">Edit your profile</h2>
+            <p class="mt-2 text-slate-600">Keep your photo and work details current so customers can know you better.</p>
+        </div>
 
         <form method="post" enctype="multipart/form-data" class="space-y-6">
             {% csrf_token %}
@@ -37,7 +157,7 @@
 
             <div class="grid grid-cols-1 gap-6 sm:grid-cols-2">
                 {% for field in form %}
-                    <div class="{% if field.name == 'working_days' or field.name == 'skills' %}sm:col-span-2{% endif %}">
+                    <div class="profile-form-field {% if field.name == 'working_days' or field.name == 'skills' %}sm:col-span-2{% endif %}">
                         <label for="{{ field.id_for_label }}" class="mb-2 block text-sm font-semibold text-slate-700">{{ field.label }}</label>
                         {% if field.name == 'working_days' %}
                             <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -54,45 +174,51 @@
                     </div>
                 {% endfor %}
             </div>
-            <!-- Change Password Section -->
-<div class="mt-8 border-t border-slate-200 pt-6">
+            <div class="mt-8 border-t border-slate-200 pt-6">
 
-    <div class="mb-5">
-        <h3 class="text-xl font-bold text-navy">
-            <i class="fas fa-lock mr-2 text-green"></i>
-            Change Password
-        </h3>
-        <p class="mt-1 text-sm text-slate-600">
-            Update your account password to keep your account secure.
-        </p>
+                <div class="mb-5">
+                    <h3 class="profile-section-title">
+                        <i class="fas fa-lock"></i>
+                        Change Password
+                    </h3>
+                    <p class="mt-2 text-sm text-slate-600">
+                        Update your account password to keep your account secure.
+                    </p>
+                </div>
+
+                <a href="{% url 'helpers:password_change' %}"
+                   class="inline-flex items-center gap-2 rounded-lg border border-green px-5 py-3 font-semibold text-green transition hover:bg-green hover:text-white">
+                    <i class="fas fa-key"></i>
+                    Change Password
+                </a>
+            </div>
+            <button type="submit" class="profile-save-button px-6 py-3 font-semibold text-white transition">Save changes</button>
+        </form>
     </div>
 
-
-        <a href="{% url 'helpers:password_change' %}"
-           class="inline-flex items-center gap-2 rounded-lg bg-green px-5 py-3 font-semibold text-white transition hover:bg-green-dark">
-
-            <i class="fas fa-key"></i>
-            Change Password
-        </a>
-
-</div>
-            <button type="submit" class="rounded-lg bg-green px-5 py-3 font-semibold text-white transition hover:bg-green-dark">Save changes</button>
-        </form>
-
-        <dl class="mt-8 grid grid-cols-1 gap-x-8 gap-y-6 border-t border-slate-200 pt-6 sm:grid-cols-2">
-            <div><dt class="text-sm font-semibold text-slate-500">Gender</dt><dd class="mt-1 text-slate-900">{{ helper.gender }}</dd></div>
-            <div>
-    <p class="mb-3 rounded-lg border border-red-200 bg-red-50 p-3 text-sm font-medium text-red-700">
-        <i class="fas fa-exclamation-circle mr-2"></i>
-        Want to change your address? Please visit the Help Center option in your dashboard to request an address update.
-    </p>
-     <div><dt class="text-sm font-semibold text-slate-500">Pincode</dt><dd class="mt-1 text-slate-900">{{ helper.pincode|default:"Not provided" }}</dd></div>
-    <dt class="text-sm font-semibold text-slate-500">Address</dt>
-    <dd class="mt-1 whitespace-pre-line text-slate-900">
-        {{ helper.address }}
-    </dd>
-</div>
+    <div class="profile-info-card p-6 sm:p-8">
+        <h2 class="profile-section-title mb-5">
+            <i class="fas fa-id-card"></i>
+            Personal information
+        </h2>
+        <dl class="grid grid-cols-1 gap-x-8 sm:grid-cols-2">
+            <div class="profile-info-item">
+                <dt class="text-sm font-semibold text-slate-500">Gender</dt>
+                <dd class="mt-1 font-medium text-slate-900">{{ helper.gender }}</dd>
+            </div>
+            <div class="profile-info-item">
+                <dt class="text-sm font-semibold text-slate-500">Pincode</dt>
+                <dd class="mt-1 font-medium text-slate-900">{{ helper.pincode|default:"Not provided" }}</dd>
+            </div>
+            <div class="profile-info-item sm:col-span-2">
+                <dt class="text-sm font-semibold text-slate-500">Address</dt>
+                <dd class="mt-1 whitespace-pre-line text-slate-900">{{ helper.address }}</dd>
+            </div>
         </dl>
+        <p class="mt-5 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm font-medium text-amber-800">
+            <i class="fas fa-circle-info mr-2"></i>
+            Want to change your address? Visit Help Center from your dashboard to request an address update.
+        </p>
     </div>
 </section>
 {% endblock %}
