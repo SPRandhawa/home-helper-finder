@@ -2,19 +2,25 @@ from django.contrib.auth.decorators import login_required
 from django.shortcuts import render, redirect
 from django.contrib import messages
 from .models import Customer
+from requests_app.models import ServiceRequest
 
 
 @login_required(login_url='/accounts/start/customer/')
 def dashboard(request):
-    return render(request, 'app_dashboard.html', {
-        'active_page': 'customers',
-        'eyebrow': 'Customer space',
-        'heading': 'Welcome to your customer dashboard',
-        'intro': 'Find home helpers and keep track of your service requests.',
-        'actions': [
-            {'label': 'Find helpers', 'url_name': 'helpers:browse'},
-            {'label': 'View requests', 'url_name': 'requests:list'},
-        ],
+    customer = Customer.objects.filter(username=request.user.get_username()).first()
+    requests = ServiceRequest.objects.filter(
+        customer=request.user,
+    ).select_related('helper').order_by('-created_at')
+    return render(request, 'customers/dashboard.html', {
+        'customer': customer,
+        'display_name': customer.name if customer else request.user.get_username(),
+        'pending_requests': requests.filter(status=ServiceRequest.STATUS_PENDING).count(),
+        'accepted_requests': requests.filter(status=ServiceRequest.STATUS_ACCEPTED).count(),
+        'recent_requests': requests[:5],
+        'accepted_helpers': requests.filter(
+            status=ServiceRequest.STATUS_ACCEPTED,
+            helper__isnull=False,
+        )[:5],
     })
 
 
