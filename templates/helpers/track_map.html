@@ -111,6 +111,7 @@
 {{ block.super }}
 <script>
 let watchId = null;
+let lastRouteAt = 0;
 let selectedDestination = '';
 
 const destinationByJob = {
@@ -163,9 +164,13 @@ async function calculateRoute(originLat, originLng, originAddress) {
 function updateCurrentPosition(position) {
     const lat = position.coords.latitude;
     const lng = position.coords.longitude;
-    updateMap(lat + ',' + lng);
     document.getElementById('location-status').textContent = 'Live location active. Updates as you move.';
-    calculateRoute(lat, lng);
+    const now = Date.now();
+    if (now - lastRouteAt > 5000) {
+        lastRouteAt = now;
+        updateMap(lat + ',' + lng);
+        calculateRoute(lat, lng);
+    }
 }
 
 function locationError(error) {
