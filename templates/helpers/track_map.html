@@ -1,0 +1,247 @@
+{% extends 'helpers/dashboard.html' %}
+
+{% block title %}Track & Map | Home Helper Finder{% endblock %}
+
+{% block extra_css %}
+{{ block.super }}
+<style>
+.track-hero {
+    background: linear-gradient(135deg, #0b3052, #134675);
+    border-radius: 22px;
+}
+.track-card {
+    border: 1px solid #e5eaf0;
+    border-radius: 18px;
+    background: #fff;
+    box-shadow: 0 8px 28px rgba(11,48,82,.07);
+}
+#track-map {
+    width: 100%;
+    height: 520px;
+    border-radius: 16px;
+    background: #e5e7eb;
+}
+.metric {
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    background: #f8fafc;
+}
+</style>
+{% endblock %}
+
+{% block dashboard_content %}
+<section class="mx-auto max-w-7xl">
+    <div class="track-hero mb-7 px-6 py-7 text-white sm:px-8">
+        <p class="text-xs font-bold uppercase tracking-widest text-green-200">Helper tracking</p>
+        <h1 class="mt-2 text-3xl font-bold">Track & Map</h1>
+        <p class="mt-2 text-white/75">Track your current location, view the route to an accepted customer, and see total distance and approximate arrival time.</p>
+    </div>
+
+    {% if not google_maps_api_key %}
+    <div class="mb-6 rounded-xl border border-amber-300 bg-amber-50 p-5 text-amber-900">
+        Google Maps is not configured. Add <strong>GOOGLE_MAPS_API_KEY</strong> in Render Environment, then redeploy.
+    </div>
+    {% endif %}
+
+    <div class="grid grid-cols-1 gap-6 lg:grid-cols-3">
+        <div class="track-card p-5 lg:col-span-2">
+            <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                    <h2 class="text-xl font-bold text-navy">Live route</h2>
+                    <p id="location-status" class="mt-1 text-sm text-slate-600">Waiting for location permission...</p>
+                </div>
+                <button id="locate-button" type="button" class="rounded-lg bg-green px-4 py-2 font-semibold text-white hover:bg-green-dark">
+                    <i class="fas fa-location-crosshairs mr-2"></i>Use my live location
+                </button>
+            </div>
+            <div id="track-map"></div>
+        </div>
+
+        <div class="space-y-5">
+            <div class="track-card p-5">
+                <h2 class="text-xl font-bold text-navy">Accepted customer</h2>
+                {% if accepted_jobs %}
+                <label for="job-select" class="mt-4 block text-sm font-semibold text-slate-700">Choose a job</label>
+                <select id="job-select" class="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2">
+                    {% for job in accepted_jobs %}
+                    <option value="{{ job.id }}" {% if selected_job and selected_job.id == job.id %}selected{% endif %}>
+                        {{ job.customer_name }} - {{ job.get_service_type_display }}
+                    </option>
+                    {% endfor %}
+                </select>
+                {% if selected_job %}
+                <div class="mt-4 rounded-xl bg-slate-50 p-4 text-sm text-slate-700">
+                    <p class="font-bold text-navy">{{ selected_job.customer_name }}</p>
+                    <p class="mt-2"><i class="fas fa-location-dot mr-2 text-green"></i>{{ selected_job.address }}</p>
+                    <p class="mt-2"><i class="fas fa-calendar mr-2 text-green"></i>{% if selected_job.preferred_date %}{{ selected_job.preferred_date|date:"M j, Y" }}{% else %}Flexible date{% endif %} {% if selected_job.preferred_time %}· {{ selected_job.preferred_time }}{% endif %}</p>
+                </div>
+                {% endif %}
+                {% else %}
+                <p class="mt-4 text-sm text-slate-600">Accept a customer request to use the route map.</p>
+                {% endif %}
+            </div>
+
+            <div class="track-card p-5">
+                <h2 class="text-xl font-bold text-navy">Route summary</h2>
+                <div class="mt-4 grid grid-cols-2 gap-3">
+                    <div class="metric p-4 text-center">
+                        <i class="fas fa-road text-xl text-green"></i>
+                        <p id="distance-value" class="mt-2 text-2xl font-bold text-navy">--</p>
+                        <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Total distance</p>
+                    </div>
+                    <div class="metric p-4 text-center">
+                        <i class="fas fa-clock text-xl text-green"></i>
+                        <p id="duration-value" class="mt-2 text-2xl font-bold text-navy">--</p>
+                        <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Approx. time</p>
+                    </div>
+                </div>
+                <p id="route-status" class="mt-4 text-sm text-slate-600">Choose a customer job to calculate the route.</p>
+            </div>
+        </div>
+    </div>
+</section>
+{% endblock %}
+
+{% block extra_js %}
+{{ block.super }}
+{% if google_maps_api_key %}
+<script src="https://maps.googleapis.com/maps/api/js?key={{ google_maps_api_key|urlencode }}&loading=async&libraries=geometry" async defer onload="window.googleMapsLoaded=true; if(window.initTrackMap) window.initTrackMap();"></script>
+{% endif %}
+<script>
+let trackMap;
+let directionsService;
+let directionsRenderer;
+let currentMarker;
+let watchId = null;
+let lastRouteAt = 0;
+let currentPosition = null;
+let selectedDestination = '';
+
+const destinationByJob = {
+    {% for job in accepted_jobs %}
+    "{{ job.id }}": "{{ job.address|escapejs }}"{% if not forloop.last %},{% endif %}
+    {% endfor %}
+};
+
+function setRouteStatus(message) {
+    document.getElementById('route-status').textContent = message;
+}
+
+function calculateRoute(origin) {
+    if (!directionsService || !selectedDestination) {
+        return;
+    }
+    setRouteStatus('Calculating route...');
+    directionsService.route({
+        origin,
+        destination: selectedDestination,
+        travelMode: google.maps.TravelMode.DRIVING,
+        drivingOptions: {
+            departureTime: new Date(),
+            trafficModel: google.maps.TrafficModel.BEST_GUESS
+        }
+    }, (response, status) => {
+        if (status !== 'OK') {
+            setRouteStatus('Route unavailable: ' + status + '. Check the customer address and Google Maps API settings.');
+            return;
+        }
+        directionsRenderer.setDirections(response);
+        let distanceMeters = 0;
+        let durationSeconds = 0;
+        response.routes[0].legs.forEach(leg => {
+            distanceMeters += leg.distance.value;
+            durationSeconds += (leg.duration_in_traffic || leg.duration).value;
+        });
+        document.getElementById('distance-value').textContent = (distanceMeters / 1000).toFixed(1) + ' km';
+        const minutes = Math.max(1, Math.round(durationSeconds / 60));
+        document.getElementById('duration-value').textContent = minutes + ' min';
+        const arrival = new Date(Date.now() + durationSeconds * 1000);
+        setRouteStatus('Approximate arrival: ' + arrival.toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'}) + '. Traffic-aware estimate.');
+    });
+}
+
+function updateCurrentPosition(position) {
+    const now = Date.now();
+    currentPosition = {
+        lat: position.coords.latitude,
+        lng: position.coords.longitude
+    };
+    if (!currentMarker) {
+        currentMarker = new google.maps.Marker({
+            position: currentPosition,
+            map: trackMap,
+            title: 'Your live location',
+            icon: {
+                path: google.maps.SymbolPath.CIRCLE,
+                scale: 8,
+                fillColor: '#4EA72E',
+                fillOpacity: 1,
+                strokeColor: '#ffffff',
+                strokeWeight: 3
+            }
+        });
+    } else {
+        currentMarker.setPosition(currentPosition);
+    }
+    trackMap.panTo(currentPosition);
+    document.getElementById('location-status').textContent = 'Live location active. Updates as you move.';
+    if (now - lastRouteAt > 5000) {
+        lastRouteAt = now;
+        calculateRoute(currentPosition);
+    }
+}
+
+function locationError(error) {
+    document.getElementById('location-status').textContent = 'Live location unavailable. Using your profile address as the starting point.';
+    calculateRoute("{{ helper.address|escapejs }}");
+}
+
+function startLiveLocation() {
+    if (!navigator.geolocation) {
+        locationError({code: 0});
+        return;
+    }
+    if (watchId !== null) {
+        navigator.geolocation.clearWatch(watchId);
+    }
+    document.getElementById('location-status').textContent = 'Requesting live location permission...';
+    watchId = navigator.geolocation.watchPosition(updateCurrentPosition, locationError, {
+        enableHighAccuracy: true,
+        maximumAge: 5000,
+        timeout: 15000
+    });
+}
+
+function initTrackMap() {
+    trackMap = new google.maps.Map(document.getElementById('track-map'), {
+        center: {lat: 20.5937, lng: 78.9629},
+        zoom: 5,
+        mapTypeControl: false
+    });
+    directionsService = new google.maps.DirectionsService();
+    directionsRenderer = new google.maps.DirectionsRenderer({
+        map: trackMap,
+        suppressMarkers: false
+    });
+    const jobSelect = document.getElementById('job-select');
+    if (jobSelect) {
+        selectedDestination = destinationByJob[jobSelect.value] || '';
+        jobSelect.addEventListener('change', () => {
+            window.location.href = "{% url 'helpers:track_map' %}?job_id=" + jobSelect.value;
+        });
+    }
+    {% if selected_job %}
+    selectedDestination = "{{ selected_job.address|escapejs }}";
+    {% endif %}
+    document.getElementById('locate-button').addEventListener('click', startLiveLocation);
+    if (selectedDestination) {
+        calculateRoute("{{ helper.address|escapejs }}");
+    }
+}
+
+window.initTrackMap = initTrackMap;
+if (window.googleMapsLoaded) {
+    initTrackMap();
+}
+</script>
+{% endblock %}

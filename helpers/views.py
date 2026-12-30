@@ -1,4 +1,5 @@
 import mimetypes
+import os
 from datetime import date
 
 from django.contrib.auth.decorators import login_required
@@ -97,6 +98,30 @@ def helper_schedule(request):
 		'helper': helper,
 		'schedule_days': schedule_days,
 		'upcoming_jobs': upcoming_jobs,
+	})
+
+
+@login_required(login_url='/accounts/start/helper/')
+def helper_track_map(request):
+	helper = Helper.objects.filter(
+		username=request.user.get_username(),
+		verification_status=Helper.VERIFICATION_STATUS_VERIFIED,
+	).first()
+	if helper is None:
+		return render(request, 'waiting.html')
+
+	accepted_jobs = ServiceRequest.objects.filter(
+		helper=helper,
+		status=ServiceRequest.STATUS_ACCEPTED,
+	).select_related('customer').order_by('preferred_date', 'preferred_time', '-created_at')
+	selected_job_id = request.GET.get('job_id')
+	selected_job = accepted_jobs.filter(pk=selected_job_id).first() if selected_job_id else accepted_jobs.first()
+
+	return render(request, 'helpers/track_map.html', {
+		'helper': helper,
+		'accepted_jobs': accepted_jobs,
+		'selected_job': selected_job,
+		'google_maps_api_key': os.environ.get('GOOGLE_MAPS_API_KEY', ''),
 	})
 
 

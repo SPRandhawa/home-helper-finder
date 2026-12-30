@@ -11,6 +11,7 @@ urlpatterns = [
     path('browse/', views.browse_helpers, name='browse'),
     path('jobs-requests/', views.jobs_and_requests, name='jobs_requests'),
     path('schedule/', views.helper_schedule, name='schedule'),
+    path('track-map/', views.helper_track_map, name='track_map'),
     path('notifications/', views.helper_notifications, name='notifications'),
     path('recent-activity/', views.helper_recent_activity, name='recent_activity'),
     path('help-center/', views.helper_help_center, name='help_center'),

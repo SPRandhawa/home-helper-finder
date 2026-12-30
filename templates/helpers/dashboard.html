@@ -97,7 +97,7 @@
         </a>
     </li>
 <li>
-    <a href="#" class="sidebar-link">
+    <a href="{% url 'helpers:track_map' %}" class="sidebar-link">
         <i class="fas fa-map-marked-alt"></i>
         <span>Track & Map</span>
     </a>
@@ -354,7 +354,7 @@
                                 <p class="small mb-3" style="white-space:pre-line;">{{ job.details }}</p>
                                 <div class="d-flex flex-wrap gap-2">
                                     <a class="btn btn-outline-primary btn-sm" href="https://www.google.com/maps/search/?api=1&amp;query={{ job.address|urlencode }}" target="_blank" rel="noopener noreferrer">View address</a>
-                                    {% if helper.address and job.address %}<a class="btn btn-outline-primary btn-sm" href="https://www.google.com/maps/dir/?api=1&amp;origin={{ helper.address|urlencode }}&amp;destination={{ job.address|urlencode }}&amp;travelmode=driving" target="_blank" rel="noopener noreferrer"><i class="fas fa-route me-1"></i>Route &amp; ETA</a>{% endif %}
+                                    {% if job.address %}<a class="btn btn-outline-primary btn-sm" href="{% url 'helpers:track_map' %}?job_id={{ job.id }}"><i class="fas fa-route me-1"></i>Track &amp; Map</a>{% endif %}
                                     {% if job.customer_phone %}<a class="btn btn-outline-success btn-sm" href="tel:{{ job.customer_phone|urlencode }}"><i class="fas fa-phone me-1"></i>Call</a>{% if job.whatsapp_number %}<a class="btn btn-outline-success btn-sm" href="https://wa.me/{{ job.whatsapp_number }}" target="_blank" rel="noopener noreferrer"><i class="fab fa-whatsapp me-1"></i>Message</a>{% endif %}{% endif %}
                                 </div>
                             </div>
