@@ -1,11 +1,14 @@
 import mimetypes
-import os
 from datetime import date
+import json
+import math
+from urllib.parse import urlencode
+from urllib.request import Request, urlopen
 
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
 from django.db import models
-from django.http import FileResponse, Http404
+from django.http import FileResponse, Http404, JsonResponse
 from django.shortcuts import redirect, render
 from django.contrib.auth.models import User
 from django.shortcuts import get_object_or_404
@@ -121,10 +124,93 @@ def helper_track_map(request):
 		'helper': helper,
 		'accepted_jobs': accepted_jobs,
 		'selected_job': selected_job,
-		'google_maps_api_key': os.environ.get('GOOGLE_MAPS_API_KEY', ''),
 	})
 
 
+def _nominatim_geocode(address):
+	url = 'https://nominatim.openstreetmap.org/search?' + urlencode({
+		'q': address,
+		'format': 'jsonv2',
+		'limit': 1,
+		'countrycodes': 'in',
+	})
+	request = Request(url, headers={'User-Agent': 'HomeHelperFinder/1.0'})
+	with urlopen(request, timeout=12) as response:
+		results = json.loads(response.read().decode('utf-8'))
+	if not results:
+		raise ValueError('Address could not be geocoded.')
+	return float(results[0]['lon']), float(results[0]['lat'])
+
+
+def _straight_line_distance(origin, destination):
+	lat1, lon1 = math.radians(origin[1]), math.radians(origin[0])
+	lat2, lon2 = math.radians(destination[1]), math.radians(destination[0])
+	dlat, dlon = lat2 - lat1, lon2 - lon1
+	a = math.sin(dlat / 2) ** 2 + math.cos(lat1) * math.cos(lat2) * math.sin(dlon / 2) ** 2
+	return 6371 * 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a))
+
+
+@login_required(login_url='/accounts/start/helper/')
+def helper_track_route(request):
+	helper = Helper.objects.filter(
+		username=request.user.get_username(),
+		verification_status=Helper.VERIFICATION_STATUS_VERIFIED,
+	).first()
+	if helper is None:
+		return JsonResponse({'error': 'Verified helper account required.'}, status=403)
+
+	destination_address = request.GET.get('destination', '').strip()
+	if not destination_address:
+		return JsonResponse({'error': 'Customer destination is required.'}, status=400)
+
+	try:
+		origin_lng = request.GET.get('origin_lng')
+		origin_lat = request.GET.get('origin_lat')
+		if origin_lng is not None and origin_lat is not None:
+			origin = (float(origin_lng), float(origin_lat))
+		else:
+			origin_address = request.GET.get('origin_address', '').strip() or helper.address
+			origin = _nominatim_geocode(origin_address)
+		destination = _nominatim_geocode(destination_address)
+
+		route_url = (
+			'https://router.project-osrm.org/route/v1/driving/'
+			f'{origin[0]},{origin[1]};{destination[0]},{destination[1]}'
+			'?overview=false&steps=false'
+		)
+		with urlopen(route_url, timeout=12) as response:
+			route_data = json.loads(response.read().decode('utf-8'))
+		if route_data.get('code') != 'Ok' or not route_data.get('routes'):
+			raise ValueError('OSRM route was unavailable.')
+		route = route_data['routes'][0]
+		distance_km = route['distance'] / 1000
+		duration_minutes = max(1, round(route['duration'] / 60))
+		return JsonResponse({
+			'distance_km': round(distance_km, 1),
+			'duration_minutes': duration_minutes,
+			'estimate_type': 'driving_route',
+		})
+	except Exception as error:
+		try:
+			if origin_lng is not None and origin_lat is not None:
+				origin = (float(origin_lng), float(origin_lat))
+			else:
+				origin = _nominatim_geocode(
+					request.GET.get('origin_address', '').strip() or helper.address
+				)
+			destination = _nominatim_geocode(destination_address)
+			distance_km = _straight_line_distance(origin, destination)
+			duration_minutes = max(1, round((distance_km / 30) * 60))
+			return JsonResponse({
+				'distance_km': round(distance_km, 1),
+				'duration_minutes': duration_minutes,
+				'estimate_type': 'straight_line',
+				'warning': f'Driving route unavailable ({error}). Showing a straight-line estimate.',
+			})
+		except Exception as fallback_error:
+			return JsonResponse({
+				'error': f'Route unavailable: {error}. Estimate unavailable: {fallback_error}.',
+			}, status=502)
 @login_required(login_url='/accounts/start/helper/')
 def helper_notifications(request):
 	helper = Helper.objects.filter(

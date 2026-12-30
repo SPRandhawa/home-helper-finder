@@ -37,11 +37,9 @@
         <p class="mt-2 text-white/75">Track your current location, view the route to an accepted customer, and see total distance and approximate arrival time.</p>
     </div>
 
-    {% if not google_maps_api_key %}
-    <div class="mb-6 rounded-xl border border-amber-300 bg-amber-50 p-5 text-amber-900">
-        Google Maps is not configured. Add <strong>GOOGLE_MAPS_API_KEY</strong> in Render Environment, then redeploy.
+    <div class="mb-6 rounded-xl border border-blue-200 bg-blue-50 p-5 text-blue-900">
+        This page uses a keyless Google Maps iframe for route display. Distance and ETA use free public OpenStreetMap routing; if that service is unavailable, a straight-line estimate is shown.
     </div>
-    {% endif %}
 
     <div class="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <div class="track-card p-5 lg:col-span-2">
@@ -54,7 +52,14 @@
                     <i class="fas fa-location-crosshairs mr-2"></i>Use my live location
                 </button>
             </div>
-            <div id="track-map"></div>
+            <iframe
+                id="track-map"
+                title="Google Maps route"
+                loading="lazy"
+                referrerpolicy="strict-origin-when-cross-origin"
+                src="https://www.google.com/maps?q={{ selected_job.address|default:''|urlencode }}&output=embed"
+                allowfullscreen
+            ></iframe>
         </div>
 
         <div class="space-y-5">
@@ -104,17 +109,8 @@
 
 {% block extra_js %}
 {{ block.super }}
-{% if google_maps_api_key %}
-<script src="https://maps.googleapis.com/maps/api/js?key={{ google_maps_api_key|urlencode }}&loading=async&libraries=geometry" async defer onload="window.googleMapsLoaded=true; if(window.initTrackMap) window.initTrackMap();"></script>
-{% endif %}
 <script>
-let trackMap;
-let directionsService;
-let directionsRenderer;
-let currentMarker;
 let watchId = null;
-let lastRouteAt = 0;
-let currentPosition = null;
 let selectedDestination = '';
 
 const destinationByJob = {
@@ -127,73 +123,54 @@ function setRouteStatus(message) {
     document.getElementById('route-status').textContent = message;
 }
 
-function calculateRoute(origin) {
-    if (!directionsService || !selectedDestination) {
-        return;
-    }
+function updateMap(origin) {
+    const iframe = document.getElementById('track-map');
+    const url = new URL('https://www.google.com/maps');
+    url.searchParams.set('saddr', origin);
+    url.searchParams.set('daddr', selectedDestination);
+    url.searchParams.set('output', 'embed');
+    iframe.src = url.toString();
+}
+
+async function calculateRoute(originLat, originLng, originAddress) {
+    if (!selectedDestination) return;
     setRouteStatus('Calculating route...');
-    directionsService.route({
-        origin,
-        destination: selectedDestination,
-        travelMode: google.maps.TravelMode.DRIVING,
-        drivingOptions: {
-            departureTime: new Date(),
-            trafficModel: google.maps.TrafficModel.BEST_GUESS
-        }
-    }, (response, status) => {
-        if (status !== 'OK') {
-            setRouteStatus('Route unavailable: ' + status + '. Check the customer address and Google Maps API settings.');
-            return;
-        }
-        directionsRenderer.setDirections(response);
-        let distanceMeters = 0;
-        let durationSeconds = 0;
-        response.routes[0].legs.forEach(leg => {
-            distanceMeters += leg.distance.value;
-            durationSeconds += (leg.duration_in_traffic || leg.duration).value;
-        });
-        document.getElementById('distance-value').textContent = (distanceMeters / 1000).toFixed(1) + ' km';
-        const minutes = Math.max(1, Math.round(durationSeconds / 60));
-        document.getElementById('duration-value').textContent = minutes + ' min';
-        const arrival = new Date(Date.now() + durationSeconds * 1000);
-        setRouteStatus('Approximate arrival: ' + arrival.toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'}) + '. Traffic-aware estimate.');
-    });
+    const params = new URLSearchParams({destination: selectedDestination});
+    if (originLat !== undefined && originLng !== undefined) {
+        params.set('origin_lat', originLat);
+        params.set('origin_lng', originLng);
+    } else {
+        params.set('origin_address', originAddress);
+    }
+    try {
+        const response = await fetch("{% url 'helpers:track_route' %}?" + params.toString());
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || 'Route unavailable.');
+        document.getElementById('distance-value').textContent = data.distance_km + ' km';
+        document.getElementById('duration-value').textContent = data.duration_minutes + ' min';
+        const arrival = new Date(Date.now() + data.duration_minutes * 60000);
+        const estimateLabel = data.estimate_type === 'straight_line'
+            ? 'Straight-line estimate'
+            : 'OSRM driving route estimate';
+        setRouteStatus(estimateLabel + '. Approximate arrival: ' + arrival.toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'}) + '.');
+        if (data.warning) setRouteStatus(data.warning + ' Approximate arrival: ' + arrival.toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'}) + '.');
+    } catch (error) {
+        setRouteStatus(error.message);
+    }
 }
 
 function updateCurrentPosition(position) {
-    const now = Date.now();
-    currentPosition = {
-        lat: position.coords.latitude,
-        lng: position.coords.longitude
-    };
-    if (!currentMarker) {
-        currentMarker = new google.maps.Marker({
-            position: currentPosition,
-            map: trackMap,
-            title: 'Your live location',
-            icon: {
-                path: google.maps.SymbolPath.CIRCLE,
-                scale: 8,
-                fillColor: '#4EA72E',
-                fillOpacity: 1,
-                strokeColor: '#ffffff',
-                strokeWeight: 3
-            }
-        });
-    } else {
-        currentMarker.setPosition(currentPosition);
-    }
-    trackMap.panTo(currentPosition);
+    const lat = position.coords.latitude;
+    const lng = position.coords.longitude;
+    updateMap(lat + ',' + lng);
     document.getElementById('location-status').textContent = 'Live location active. Updates as you move.';
-    if (now - lastRouteAt > 5000) {
-        lastRouteAt = now;
-        calculateRoute(currentPosition);
-    }
+    calculateRoute(lat, lng);
 }
 
 function locationError(error) {
     document.getElementById('location-status').textContent = 'Live location unavailable. Using your profile address as the starting point.';
-    calculateRoute("{{ helper.address|escapejs }}");
+    updateMap("{{ helper.address|escapejs }}");
+    calculateRoute(undefined, undefined, "{{ helper.address|escapejs }}");
 }
 
 function startLiveLocation() {
@@ -213,16 +190,6 @@ function startLiveLocation() {
 }
 
 function initTrackMap() {
-    trackMap = new google.maps.Map(document.getElementById('track-map'), {
-        center: {lat: 20.5937, lng: 78.9629},
-        zoom: 5,
-        mapTypeControl: false
-    });
-    directionsService = new google.maps.DirectionsService();
-    directionsRenderer = new google.maps.DirectionsRenderer({
-        map: trackMap,
-        suppressMarkers: false
-    });
     const jobSelect = document.getElementById('job-select');
     if (jobSelect) {
         selectedDestination = destinationByJob[jobSelect.value] || '';
@@ -235,13 +202,11 @@ function initTrackMap() {
     {% endif %}
     document.getElementById('locate-button').addEventListener('click', startLiveLocation);
     if (selectedDestination) {
-        calculateRoute("{{ helper.address|escapejs }}");
+        updateMap("{{ helper.address|escapejs }}");
+        calculateRoute(undefined, undefined, "{{ helper.address|escapejs }}");
     }
 }
 
-window.initTrackMap = initTrackMap;
-if (window.googleMapsLoaded) {
-    initTrackMap();
-}
+initTrackMap();
 </script>
 {% endblock %}

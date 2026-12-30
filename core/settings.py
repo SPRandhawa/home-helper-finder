@@ -27,8 +27,6 @@ SECRET_KEY = 'django-insecure-c@8vvvr5s2m(i0*8_2%xgluw134^e#6p_0qdh@q6486uiu)jc3
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = os.environ.get('DEBUG', 'False').lower() in {'1', 'true', 'yes', 'on'}
 
-GOOGLE_MAPS_API_KEY = os.environ.get('GOOGLE_MAPS_API_KEY', '')
-
 ALLOWED_HOSTS = os.environ.get(
     'ALLOWED_HOSTS',
     os.environ.get('RENDER_EXTERNAL_HOSTNAME', 'localhost,127.0.0.1'),
