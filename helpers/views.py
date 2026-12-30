@@ -190,7 +190,7 @@ def helper_track_route(request):
 			'duration_minutes': duration_minutes,
 			'estimate_type': 'driving_route',
 		})
-	except Exception as error:
+	except (OSError, ValueError, KeyError, TypeError, UnicodeError, OverflowError) as error:
 		try:
 			if origin_lng is not None and origin_lat is not None:
 				origin = (float(origin_lng), float(origin_lat))
@@ -207,7 +207,7 @@ def helper_track_route(request):
 				'estimate_type': 'straight_line',
 				'warning': f'Driving route unavailable ({error}). Showing a straight-line estimate.',
 			})
-		except Exception as fallback_error:
+		except (OSError, ValueError, KeyError, TypeError, UnicodeError, OverflowError) as fallback_error:
 			return JsonResponse({
 				'error': f'Route unavailable: {error}. Estimate unavailable: {fallback_error}.',
 			}, status=502)
